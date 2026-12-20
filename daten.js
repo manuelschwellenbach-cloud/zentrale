@@ -1,6 +1,6 @@
 // Holt die Textdateien und macht daraus Bereiche, Aufgaben und Tagebuch. Liest nur, ändert nichts.
 const API = "https://api.github.com";
-const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen|content)\.md|diary\/(\d{4}-\d{2}|erfolge)\.md|brain\/me\.md)$/;
+const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen|content|konten)\.md|diary\/(\d{4}-\d{2}|erfolge)\.md|brain\/me\.md)$/;
 
 export async function vonGitHub({ repo, key }, hole = fetch) {
   const frage = async (pfad, accept) => {
@@ -19,6 +19,33 @@ export async function vonGitHub({ repo, key }, hole = fetch) {
     treffer.map(async (e) => [e.path, await (await frage(`git/blobs/${e.sha}`, "application/vnd.github.raw+json")).text()])
   );
   return Object.fromEntries(paare);
+}
+
+// Kontostände liegen in einem eigenen privaten Ordner. Sie werden nur angezeigt, nie gespeichert.
+export async function kontenVonGitHub({ repo, key }, quelle, hole = fetch) {
+  const [ordner, ...pfad] = quelle.split("/");
+  const r = await hole(`${API}/repos/${repo.split("/")[0]}/${ordner}/contents/${pfad.join("/")}`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28" },
+  });
+  if (r.status === 403 || r.status === 404) throw new Error("recht");
+  if (!r.ok) throw new Error("netz");
+  return konten(await r.text());
+}
+
+export async function kontenVomMac() {
+  const r = await fetch("lokal/salden.csv", { cache: "no-store" });
+  if (!r.ok) throw new Error("netz");
+  return konten(await r.text());
+}
+
+export function konten(csv) {
+  const felder = (l) => [...l.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replace(/""/g, '"') ?? m[2]);
+  const [kopf, ...zeilen] = csv.trim().split(/\r?\n/).map(felder);
+  return zeilen
+    .map((l) => Object.fromEntries(kopf.map((k, i) => [k, l[i]])))
+    .map((k) => ({ name: k.konto, saldo: k.saldo ? Number(k.saldo) : NaN, stand: k.stand, art: k.bereich }))
+    .filter((k) => k.name && Number.isFinite(k.saldo));
 }
 
 export async function vomMac() {
@@ -91,6 +118,8 @@ export function ordnen(dateien) {
       fertig: alle.filter((a) => a.fertig),
       notizen: eintraege(lies("notizen")),
       posts: posts(lies("content")),
+      quelle: lies("konten").match(/^- Quelle: ([\w-]+(?:\/[\w-]+)+\.csv)$/m)?.[1] ?? "",
+      geldApp: lies("konten").match(/^- App: (https:\/\/claude\.ai\/\S+)$/m)?.[1] ?? "",
     };
   });
   const tagebuch = Object.keys(dateien).filter((p) => /^diary\/\d/.test(p)).sort().flatMap((p) => eintraege(dateien[p]));

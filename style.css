@@ -101,6 +101,26 @@ td [aria-pressed=true]{box-shadow:0 0 0 2px var(--tinte),0 0 0 4px #fff}
 td .plan,.legende .plan,.plan{background:#E9DFCF;color:var(--tinte)}
 td button.plan:hover{background:#fff}
 
+.geld{display:flex;flex-direction:column;align-items:flex-start}
+.geld>header{width:100%}
+.geld header button{font-size:13px;font-weight:600;background:var(--flaeche);border-radius:99px;padding:8px 16px}
+.geld header button:hover{background:var(--linie)}
+.geld>p:not(.marke2){color:var(--leise)}
+.geld>p{margin:16px 0}
+.geld>.schwarz{margin-top:auto}
+.geld ol{list-style:decimal;padding-left:20px;margin-bottom:20px}
+.geld li+li{margin-top:5px}
+.geld a:not(.schwarz){color:inherit}
+.konten{width:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.konten li{grid-column:span 2;display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-height:104px;margin:0!important;border-radius:20px;padding:16px 18px;background:var(--gelb)}
+.konten li:nth-child(-n+2){grid-column:span 3}
+.konten b{font-size:25px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.konten li:nth-child(n+3) b{font-size:20px}
+.konten small{color:inherit;font-weight:600}
+.konten .k-geschaeft{background:var(--tinte);color:#fff}
+.konten .k-ruecklage{background:#A7B596}
+.konten .k-leo{background:var(--sand)}
+
 .spalte{display:grid;gap:24px;align-content:start;min-width:0}
 .streifen{display:flex;gap:10px;overflow-x:auto;margin:0 -28px;padding:7px 28px 16px;scrollbar-width:thin;scroll-padding:28px}
 .streifen li{flex:none}
@@ -187,7 +207,10 @@ summary::after{content:" mehr";color:var(--leise);text-decoration:underline;text
   .suche input{font-size:16px}.verbinden input{font-size:16px}
   #inhalt{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
   .reihe,.zwei>div,.spalte{display:contents}
-  .content{order:-4}
+  .content,.geld,#inhalt:has(.geld) .aufgaben{order:-4}
+  .konten li,.konten li:nth-child(-n+2){grid-column:span 6;min-height:0;flex-direction:row;align-items:center;flex-wrap:wrap}
+  .konten b,.konten li:nth-child(n+3) b{font-size:20px}
+  .geld>.schwarz{width:100%}
   .post{grid-template-columns:minmax(0,1fr)}
   .post .schwarz{display:block}
   .streifen{margin:0 -20px;padding-inline:20px}

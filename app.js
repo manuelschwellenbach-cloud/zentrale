@@ -1,11 +1,11 @@
-import { vonGitHub, vomMac, ordnen, PHASEN } from "./daten.js";
+import { vonGitHub, vomMac, ordnen, kontenVonGitHub, kontenVomMac, PHASEN } from "./daten.js";
 
 const app = document.getElementById("app");
 const amMac = ["localhost", "127.0.0.1"].includes(location.hostname);
 const SPEICHER = "zentrale-verbindung";
 const heute = iso(new Date());
 const schmal = matchMedia("(max-width: 820px)");
-const z = { daten: null, bereich: null, tag: heute, monat: heute.slice(0, 7), post: null, suche: "", quelle: "" };
+const z = { daten: null, bereich: null, tag: heute, monat: heute.slice(0, 7), post: null, konten: null, geldFehler: "", suche: "", quelle: "" };
 
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const datum = (s) => { const [j, m, t] = s.split("-").map(Number); return new Date(j, m - 1, t); };
@@ -113,6 +113,33 @@ function content() {
       <dl>${feld("So drehst du es", p.material)}${feld("Thema", p.strang)}${feld("Überleitung zum nächsten Post", p.bruecke)}${feld("Vorbild", p.vorbild)}</dl>
       ${p.skript ? `<a class="schwarz" href="${esc(p.skript)}" target="_blank" rel="noopener noreferrer">Skript öffnen</a>` : ""}</div>
       ${p.reel ? `<iframe title="Vorbild bei Instagram" src="https://www.instagram.com/reel/${p.reel}/embed/" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allowfullscreen></iframe>` : ""}</div></section>`;
+}
+
+const euro = (n) => n.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const VERDECKT = "zentrale-betraege-verdeckt";
+
+function geld() {
+  const b = wahl()[0], k = z.konten, zu = localStorage.getItem(VERDECKT) === "ja";
+  const stand = k?.map((x) => new Date(x.stand)).filter((d) => !isNaN(d)).sort((x, y) => x - y)[0];
+  const tage = stand ? Math.floor((Date.now() - stand) / 864e5) : 0;
+  const app2 = b.geldApp ? `<a class="schwarz" href="${esc(b.geldApp)}" target="_blank" rel="noopener noreferrer">Finanz-App öffnen</a>` : "";
+  const innen = k?.length
+    ? `<ul class="konten">${k.map((x) => `<li class="k-${/^[a-z]+$/.test(x.art) ? x.art : "privat"}"><span>${esc(x.name)}</span><b>${zu ? "•••• €" : euro(x.saldo)}</b>${x.saldo < 0 ? "<small>Im Minus</small>" : ""}</li>`).join("")}</ul>
+       <p class="${tage > 2 ? "marke2 frist" : ""}">${tage > 2 ? `Seit ${tage} Tagen nicht aktualisiert. Vielleicht ist die Freigabe deiner Bank abgelaufen.` : stand ? `Stand ${stand.toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr` : ""}</p>`
+    : z.geldFehler === "recht"
+      ? `<p>Dein Schlüssel darf die Kontostände noch nicht lesen. So gibst du es frei:</p>
+         <ol><li>Öffne <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">deine Schlüssel bei GitHub</a>.</li><li>Wähle den Schlüssel dieses Geräts und dann „Edit“.</li><li>Nimm bei „Only select repositories“ zusätzlich <b>${esc(b.quelle.split("/")[0])}</b> dazu.</li><li>Speichern und die Zentrale neu öffnen.</li></ol>`
+      : z.geldFehler ? "<p>Die Kontostände sind gerade nicht erreichbar.</p>" : k ? "<p>Keine Kontostände gefunden.</p>" : "<p>Hole deine Kontostände …</p>";
+  return `<section class="karte geld"><header><h2>Deine Konten</h2>${k?.length ? `<button data-tun="verdecken">${zu ? "Beträge zeigen" : "Beträge verbergen"}</button>` : ""}</header>${innen}${app2}</section>`;
+}
+
+async function ladeKonten(v) {
+  const b = z.daten.bereiche.find((x) => x.quelle);
+  if (!b) return;
+  try { z.konten = v ? await kontenVonGitHub(v, b.quelle) : await kontenVomMac(); z.geldFehler = ""; }
+  catch (e) { z.konten = null; z.geldFehler = e.message === "recht" ? "recht" : "netz"; }
+  const karte = app.querySelector(".geld");
+  if (karte && z.bereich === b.id) karte.outerHTML = geld();
 }
 
 function projekte() {
@@ -246,6 +273,7 @@ function inhalt() {
   const q = z.suche.trim().toLowerCase();
   if (q) return treffer(q);
   if (z.bereich && wahl()[0].posts.length) return `<div class="reihe eins">${content()}<div class="spalte">${kalender()}${detail()}</div></div><div class="reihe zwei"><div>${fortschritt()}${notizen()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`;
+  if (z.bereich && wahl()[0].quelle) return `<div class="reihe eins">${geld()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${detail()}${notizen()}${tagebuch()}</div><div>${aufgaben()}${projekte()}</div></div>`;
   return z.bereich
     ? `<div class="reihe eins">${detail()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${notizen()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`
     : `<div class="reihe eins">${ueberblick()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${erfolge()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`;
@@ -284,6 +312,7 @@ async function lade() {
     z.daten = ordnen(v ? await vonGitHub(v) : await vomMac());
     z.quelle = v ? "GitHub" : "Mac";
     zeichne();
+    ladeKonten(v);
   } catch (e) {
     if (z.daten) return; // alten Stand stehen lassen, wenn das Auffrischen scheitert
     if (v) return verbinden(e.message);
@@ -302,8 +331,9 @@ app.addEventListener("click", (e) => {
   else if (d.tun === "verbindung") {
     if (z.quelle !== "GitHub") return verbinden();
     if (!confirm("Verbindung trennen? Danach brauchst du den Schlüssel wieder.")) return;
-    localStorage.removeItem(SPEICHER); z.daten = null; return lade();
-  } else if (d.tun === "zurueck") return lade();
+    localStorage.removeItem(SPEICHER); z.daten = null; z.konten = null; return lade();
+  } else if (d.tun === "verdecken") localStorage.setItem(VERDECKT, localStorage.getItem(VERDECKT) === "ja" ? "nein" : "ja");
+  else if (d.tun === "zurueck") return lade();
   else return;
   const [art, wert] = Object.entries(d)[0];
   zeichne();
@@ -333,6 +363,7 @@ app.addEventListener("submit", async (e) => {
     localStorage.setItem(SPEICHER, JSON.stringify(v));
     z.quelle = "GitHub";
     zeichne();
+    ladeKonten(v);
   } catch (err) { verbinden(err.message); }
 });
 
