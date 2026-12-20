@@ -1,6 +1,6 @@
 // Holt die Textdateien und macht daraus Bereiche, Aufgaben und Tagebuch. Liest nur, ändert nichts.
 const API = "https://api.github.com";
-const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen)\.md|diary\/\d{4}-\d{2}\.md|brain\/me\.md)$/;
+const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen)\.md|diary\/(\d{4}-\d{2}|erfolge)\.md|brain\/me\.md)$/;
 
 export async function vonGitHub({ repo, key }, hole = fetch) {
   const frage = async (pfad, accept) => {
@@ -44,23 +44,42 @@ function aufgabe(zeile) {
 const eintraege = (text) =>
   [...text.matchAll(/^- (\d{4}-\d{2}-\d{2}) · (.*)$/gm)].map((m) => ({ tag: m[1], text: m[2] }));
 
+export const PHASEN = ["Idee", "Planung", "Umsetzung", "Abschluss"];
+
+// Projekte stehen im Abschnitt „Stand“: - **Name:** Text (Phase: Planung, wartet)
+const projekte = (stand, offen) =>
+  [...stand.matchAll(/^- \*\*(.+?):\*\* (.*)$/gm)].map(([, name, rest]) => {
+    const p = rest.match(/\(Phase: (\p{L}+)(, wartet)?\)/u);
+    const worte = name.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2);
+    return {
+      name,
+      phase: PHASEN.indexOf(p?.[1]),
+      wartet: Boolean(p?.[2]),
+      naechstes: offen.find((a) => worte.some((w) => a.text.toLowerCase().includes(w)))?.text.replace(/^[^:]{1,30}: /, "") ?? "",
+    };
+  });
+
 export function ordnen(dateien) {
   const ordner = [...new Set(Object.keys(dateien).filter((p) => p.startsWith("bereiche/")).map((p) => p.split("/")[1]))].sort();
   const bereiche = ordner.map((id) => {
     const lies = (n) => dateien[`bereiche/${id}/${n}.md`] ?? "";
     const kontext = lies("CONTEXT");
     const alle = lies("aufgaben").split("\n").map(aufgabe).filter(Boolean);
+    const offen = alle.filter((a) => !a.fertig);
+    const stand = abschnitt(kontext, "Stand");
     return {
       id,
       name: kontext.match(/^# (.+)$/m)?.[1] ?? id,
-      stand: abschnitt(kontext, "Stand"),
+      stand,
+      projekte: projekte(stand, offen),
       ziel: abschnitt(kontext, "Ziel"),
-      offen: alle.filter((a) => !a.fertig),
+      offen,
       fertig: alle.filter((a) => a.fertig),
       notizen: eintraege(lies("notizen")),
     };
   });
-  const tagebuch = Object.keys(dateien).filter((p) => p.startsWith("diary/")).sort().flatMap((p) => eintraege(dateien[p]));
+  const tagebuch = Object.keys(dateien).filter((p) => /^diary\/\d/.test(p)).sort().flatMap((p) => eintraege(dateien[p]));
   const name = (dateien["brain/me.md"] ?? "").match(/^- (\p{L}+)/mu)?.[1] ?? "";
-  return { bereiche, tagebuch, name };
+  const erfolge = eintraege(dateien["diary/erfolge.md"] ?? "").reverse(); // Neuestes oben
+  return { bereiche, tagebuch, erfolge, name };
 }

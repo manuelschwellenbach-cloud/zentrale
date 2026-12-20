@@ -1,1 +1,1 @@
-{"name":"Zentrale","short_name":"Zentrale","lang":"de","start_url":"./","display":"standalone","background_color":"#FAF4E4","theme_color":"#FAF4E4","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"Zentrale","short_name":"Zentrale","lang":"de","start_url":"./","display":"standalone","background_color":"#F3F0EC","theme_color":"#F3F0EC","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}

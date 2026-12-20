@@ -1,17 +1,17 @@
-import { vonGitHub, vomMac, ordnen } from "./daten.js";
+import { vonGitHub, vomMac, ordnen, PHASEN } from "./daten.js";
 
 const app = document.getElementById("app");
 const amMac = ["localhost", "127.0.0.1"].includes(location.hostname);
 const SPEICHER = "zentrale-verbindung";
 const heute = iso(new Date());
-const z = { daten: null, bereich: null, detail: null, tag: heute, monat: heute.slice(0, 7), suche: "", quelle: "" };
+const schmal = matchMedia("(max-width: 820px)");
+const z = { daten: null, bereich: null, tag: heute, monat: heute.slice(0, 7), suche: "", quelle: "" };
 
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const datum = (s) => { const [j, m, t] = s.split("-").map(Number); return new Date(j, m - 1, t); };
 const lang = (s, o = { day: "numeric", month: "long" }) => datum(s).toLocaleDateString("de-DE", o);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fein = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
-const offenText = (n) => (n === 0 ? "nichts offen" : `${n} offen`);
 
 // Jeder Bereich hat eine eigene Form. Sie taucht überall auf, wo es um ihn geht.
 const stern = (n, innen) => Array.from({ length: n * 2 }, (_, i) => {
@@ -36,56 +36,111 @@ const farbe = (b) => `f${(nr(b) % 5) + 1}`;
 
 const gruss = () => { const h = new Date().getHours(); return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"; };
 
+const RASTER = `<svg class="form" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 92 42v46a6 6 0 0 1-6 6H62V66H38v28H14a6 6 0 0 1-6-6V42z"/></svg>`;
+
 function leiste() {
-  const { bereiche } = z.daten;
+  const knopf = (id, name, bild) => `<button data-bereich="${esc(id)}" aria-label="${esc(name)}" ${(z.bereich ?? "") === id ? 'aria-current="page"' : ""}>${bild}<span>${esc(name)}</span></button>`;
+  const verbindung = z.quelle === "GitHub" ? "Verbindung zu GitHub trennen" : "Mit GitHub verbinden";
   return `<nav class="leiste" aria-label="Bereiche">
-    <p class="marke">Zentrale</p>
-    <button data-bereich="" ${z.bereich ? "" : 'aria-current="page"'}><svg class="form" viewBox="0 0 100 100" aria-hidden="true"><path d="M6 6h38v38H6zM56 6h38v38H56zM6 56h38v38H6zM56 56h38v38H56z"/></svg><span>Übersicht</span></button>
-    <p class="gruppe">Bereiche</p>
-    ${bereiche.map((b) => `<button class="${farbe(b)}" data-bereich="${esc(b.id)}" ${z.bereich === b.id ? 'aria-current="page"' : ""}>${form(b)}<span>${esc(b.name)}</span></button>`).join("")}
-    <div class="unten">
-      <p><i></i>${z.quelle === "GitHub" ? "Verbunden mit GitHub" : "Liest vom Mac"}</p>
-      <button data-tun="verbindung">${z.quelle === "GitHub" ? "Verbindung trennen" : "Mit GitHub verbinden"}</button>
-    </div>
+    <p class="marke"><svg class="form" viewBox="0 0 100 100" aria-hidden="true">${FORMEN[2]}</svg>Zentrale</p>
+    <div class="pillen">${knopf("", "Übersicht", RASTER)}${z.daten.bereiche.map((b) => knopf(b.id, b.name, form(b))).join("")}</div>
+    <div class="pillen unten"><button data-tun="verbindung" aria-label="${verbindung}"><svg class="form strich" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17"/></svg><span>${verbindung}</span></button></div>
   </nav>`;
 }
 
-function karte(b) {
-  const punkte = [...b.fertig.map(() => '<i class="zu"></i>'), ...b.offen.map(() => "<i></i>")].join("");
-  return `<button class="karte ${farbe(b)}" data-bereich="${esc(b.id)}" aria-pressed="${z.bereich === b.id}">
-    ${form(b, "deko")}
-    <strong>${esc(b.name)}</strong>
-    <span class="zahl">${offenText(b.offen.length)}</span>
-    <span class="naechste">${b.offen[0] ? fein(b.offen[0].text) : "Sprich etwas ein, dann steht es hier."}</span>
-    <span class="punkte" aria-hidden="true">${punkte}</span>
-  </button>`;
-}
-
-function zeilen() {
-  const { bereiche, tagebuch } = z.daten;
-  const q = z.suche.trim().toLowerCase();
-  const passt = (t) => t.toLowerCase().includes(q);
-  if (q) {
-    const treffer = [
-      ...bereiche.flatMap((b) => [...b.offen, ...b.fertig].filter((a) => passt(a.text)).map((a) => ({ b, text: a.text, art: a.fertig ? "Erledigt" : "Aufgabe" }))),
-      ...bereiche.flatMap((b) => b.notizen.filter((n) => passt(n.text)).map((n) => ({ b, text: n.text, art: "Notiz" }))),
-      ...tagebuch.filter((t) => passt(t.text)).map((t) => ({ tag: t.tag, text: t.text, art: "Tagebuch" })),
-    ];
-    return { titel: `${treffer.length} Treffer`, liste: treffer, leer: "Nichts gefunden. Versuch ein kürzeres Wort." };
+// Legt Kreise so dicht wie möglich nebeneinander, der größte liegt in der Mitte
+function packe(kreise, breit, hoch) {
+  const fertig = [];
+  for (const k of [...kreise].sort((a, b) => b.r - a.r)) {
+    let best = fertig.length ? null : { x: 0, y: 0 };
+    for (const n of fertig) for (let w = 0; w < 360; w += 5) {
+      const a = (w * Math.PI) / 180, x = n.x + (n.r + k.r - 7) * Math.cos(a), y = n.y + (n.r + k.r - 7) * Math.sin(a);
+      if (fertig.some((m) => Math.hypot(m.x - x, m.y - y) < m.r + k.r - 7.01)) continue;
+      const wert = (x / breit) ** 2 + (y / hoch) ** 2;
+      if (!best || wert < best.wert) best = { x, y, wert };
+    }
+    fertig.push({ ...k, ...best });
   }
-  const wahl = bereiche.filter((b) => !z.bereich || b.id === z.bereich);
-  return { titel: "Offene Aufgaben", liste: wahl.flatMap((b) => b.offen.map((a) => ({ b, ...a }))), leer: "Hier ist nichts offen." };
+  return fertig;
 }
 
-function liste() {
-  const { titel, liste, leer } = zeilen();
-  const d = gezeigt();
-  return `<section class="aufgaben" aria-label="${titel}"><h2>${titel}</h2>
-    ${liste.length ? `<ul>${liste.map((e) => {
-      const unter = e.art ? (e.b ? `${e.art} · ${e.b.name}` : `${e.art} · ${lang(e.tag)}`) : e.bis ? `bis ${lang(e.bis)}` : e.b.name;
-      const ziel = e.b ? `data-detail="${esc(e.b.id)}"` : `data-tag="${e.tag}"`;
-      return `<li><button ${ziel} class="${e.b ? farbe(e.b) : ""} ${!z.suche && e.b === d ? "aktiv" : ""}"><span class="knopf">${e.b ? form(e.b) : ""}</span><span><b>${fein(e.text)}</b><small>${esc(unter)}</small></span></button></li>`;
-    }).join("")}</ul>` : `<p class="leer">${leer}</p>`}</section>`;
+// Je mehr offen ist, desto größer der Kreis
+function blasen() {
+  const [breit, hoch] = schmal.matches ? [310, 320] : [390, 255];
+  const k = packe(z.daten.bereiche.map((b) => ({ b, r: Math.min(96, b.offen.length ? 30 + 25 * Math.sqrt(b.offen.length) : 34) })), breit, hoch);
+  const rand = 14;
+  const x0 = Math.min(...k.map((c) => c.x - c.r)) - rand, x1 = Math.max(...k.map((c) => c.x + c.r)) + rand;
+  const y0 = Math.min(...k.map((c) => c.y - c.r)) - rand, y1 = Math.max(...k.map((c) => c.y + c.r)) + rand;
+  const b = Math.max(breit, x1 - x0), h = Math.max(hoch, y1 - y0);
+  const huelle = (plus, k2) => `<g class="${k2}" filter="url(#fluss)">${k.map((c) => `<circle cx="${c.x}" cy="${c.y}" r="${c.r + plus}"/>`).join("")}</g>`;
+  return `<svg class="blasen" viewBox="${(x0 + x1 - b) / 2} ${(y0 + y1 - h) / 2} ${b} ${h}" role="group" aria-label="Offene Aufgaben je Bereich">
+    <defs><filter id="fluss" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 24 -11"/></filter>
+    ${[1, 2, 3, 4, 5].map((n) => `<radialGradient id="g${n}" class="f${n}"><stop offset=".55"/><stop offset="1" class="aus"/></radialGradient>`).join("")}</defs>
+    ${huelle(8, "aussen")}${huelle(6.8, "innen")}
+    ${k.map(({ b, x, y, r }) => {
+      const worte = b.name.split(" ").reduce((w, t) => (w.length && (w.at(-1) + t).length < 9 ? [...w.slice(0, -1), `${w.at(-1)} ${t}`] : [...w, t]), []);
+      const gr = Math.min(13, (r * 1.75) / (Math.max(...worte.map((t) => t.length)) * 0.56));
+      const oben = y - ((worte.length - 1) * gr * 1.15) / 2;
+      return `<g class="blase ${farbe(b)}" role="button" tabindex="0" data-bereich="${esc(b.id)}" aria-label="${esc(b.name)}: ${b.offen.length} offen">
+        <circle cx="${x}" cy="${y}" r="${r}" fill="url(#g${(nr(b) % 5) + 1})"/>
+        <text x="${x}" y="${oben}" class="gross">${b.offen.length}</text>
+        ${worte.map((t, i) => `<text x="${x}" y="${oben + 17 + i * gr * 1.15}" font-size="${gr}">${esc(t)}</text>`).join("")}</g>`;
+    }).join("")}</svg>`;
+}
+
+function ueberblick() {
+  const alle = z.daten.bereiche.flatMap((b) => b.offen);
+  const frist = alle.filter((a) => a.bis).sort((a, b) => a.bis.localeCompare(b.bis))[0];
+  return `<section class="karte held"><div><h2>Was gerade <br>offen ist</h2>
+    <p>${frist ? `Nächste Frist am ${lang(frist.bis)}: ${fein(frist.text)}` : alle.length ? "Noch hat keine Aufgabe eine Frist." : "Alles erledigt."}</p></div>${blasen()}</section>`;
+}
+
+const wahl = () => z.daten.bereiche.filter((b) => !z.bereich || b.id === z.bereich);
+
+function projekte() {
+  const alle = wahl().flatMap((b) => b.projekte.map((p) => ({ b, ...p })));
+  if (!alle.length) return "";
+  return `<section class="karte projekte"><h2>${z.bereich ? "Projekte" : "Meine Projekte"}</h2><ul>${alle.map((p) => `<li><button data-bereich="${esc(p.b.id)}">
+    <span class="knopf ${farbe(p.b)}">${form(p.b)}</span>
+    <span class="was"><b>${fein(p.name)}</b><small>${p.naechstes ? fein(p.naechstes) : esc(p.b.name)}</small></span>
+    <span class="phase"><small>${p.wartet ? "Wartet auf Antwort" : PHASEN[p.phase] ?? "Phase offen"}</small><span class="balken ${p.wartet ? "wartet" : ""}" aria-hidden="true">${PHASEN.map((_, i) => `<i class="${i <= p.phase ? "an" : ""}"></i>`).join("")}</span></span>
+  </button></li>`).join("")}</ul></section>`;
+}
+
+function fortschritt() {
+  const alle = wahl(), fertig = alle.reduce((s, b) => s + b.fertig.length, 0), gesamt = fertig + alle.reduce((s, b) => s + b.offen.length, 0);
+  const bogen = 'd="M25.300 94.700a42 42 0 1 1 49.400 0" pathLength="100"';
+  return `<section class="karte fortschritt"><div><h2>Erledigt</h2><p>${gesamt ? `${fertig} von ${gesamt} Aufgaben` : "Noch keine Aufgaben"}</p></div>
+    <svg viewBox="0 12 100 90" aria-hidden="true"><path class="spur" ${bogen}/>${fertig ? `<path class="weg" ${bogen} stroke-dasharray="${(100 * fertig) / gesamt} 200"/>` : ""}<text x="50" y="68">${gesamt ? Math.round((100 * fertig) / gesamt) : 0} %</text></svg></section>`;
+}
+
+function erfolge() {
+  const e = z.daten.erfolge;
+  return `<section class="karte erfolge"><header><h2>Erfolge</h2><b>${e.length}</b></header>
+    ${e.length ? `<ul>${e.slice(0, 4).map((x) => `<li><b>${fein(x.text)}</b><small>${lang(x.tag)}</small></li>`).join("")}</ul>` : "<p>Sag Claude „Das habe ich geschafft“, dann steht es hier.</p>"}</section>`;
+}
+
+function reihe(e) {
+  const unter = e.art ? `${e.art} · ${e.b ? e.b.name : lang(e.tag)}` : [z.bereich ? "" : e.b.name, e.bis ? `bis ${lang(e.bis)}` : ""].filter(Boolean).join(" · ");
+  const ziel = e.b ? `data-bereich="${esc(e.b.id)}"` : `data-tag="${e.tag}"`;
+  return `<li><button ${ziel}>${e.b ? `<span class="knopf ${farbe(e.b)}">${form(e.b)}</span>` : ""}<span class="was"><b>${fein(e.text)}</b>${unter ? `<small>${esc(unter)}</small>` : ""}</span></button></li>`;
+}
+
+function aufgaben() {
+  const l = wahl().flatMap((b) => b.offen.map((a) => ({ b, ...a })));
+  return `<section class="karte aufgaben"><h2>Offene Aufgaben</h2>${l.length ? `<ul>${l.map(reihe).join("")}</ul>` : "<p>Hier ist nichts offen.</p>"}</section>`;
+}
+
+function treffer(q) {
+  const { bereiche, tagebuch, erfolge } = z.daten;
+  const passt = (e) => e.text.toLowerCase().includes(q);
+  const l = [
+    ...bereiche.flatMap((b) => [...b.offen, ...b.fertig].filter(passt).map((a) => ({ b, text: a.text, art: a.fertig ? "Erledigt" : "Aufgabe" }))),
+    ...bereiche.flatMap((b) => b.notizen.filter(passt).map((n) => ({ b, text: n.text, art: "Notiz" }))),
+    ...erfolge.filter(passt).map((t) => ({ ...t, art: "Erfolg" })),
+    ...tagebuch.filter(passt).map((t) => ({ ...t, art: "Tagebuch" })),
+  ];
+  return `<section class="karte aufgaben suchliste"><h2>${l.length} Treffer</h2>${l.length ? `<ul>${l.map(reihe).join("")}</ul>` : "<p>Nichts gefunden. Versuch ein kürzeres Wort.</p>"}</section>`;
 }
 
 function text(md) {
@@ -93,23 +148,24 @@ function text(md) {
   for (const zeile of md.split("\n").filter((s) => s.trim() && !/^\(Stand .*\)$/.test(s.trim()))) {
     const punkt = zeile.startsWith("- ");
     if (punkt !== offen) { aus += punkt ? "<ul>" : "</ul>"; offen = punkt; }
-    aus += punkt ? `<li>${fein(zeile.slice(2))}</li>` : `<p>${fein(zeile)}</p>`;
+    aus += punkt ? `<li>${fein(zeile.slice(2).replace(/\s*\(Phase: [^)]*\)/, ""))}</li>` : `<p>${fein(zeile)}</p>`;
   }
   return aus + (offen ? "</ul>" : "");
 }
 
-const gezeigt = () => z.daten.bereiche.find((b) => b.id === (z.detail ?? z.bereich)) ?? z.daten.bereiche[0];
-
 function detail() {
-  const b = gezeigt();
+  const b = wahl()[0];
   const leer = (t) => !t || /^Offen\.?$/.test(t);
   const am = b.stand.match(/Stand (\d{2}\.\d{2}\.\d{4})/)?.[1];
-  return `<section class="detail ${farbe(b)}" aria-label="Details zu ${esc(b.name)}">
-    <header><h2>${esc(b.name)}</h2>${am ? `<span class="pille">Stand ${am}</span>` : ""}</header>
-    <h3>Wo es steht</h3>${leer(b.stand) ? "<p>Noch nichts festgehalten.</p>" : text(b.stand)}
-    <h3>Ziel</h3>${leer(b.ziel) ? "<p>Noch offen.</p>" : text(b.ziel)}
-    ${b.notizen.length ? `<h3>Notizen</h3><ul>${b.notizen.map((n) => `<li>${fein(n.text)}</li>`).join("")}</ul>` : ""}
-  </section>`;
+  return `<section class="karte held detail ${farbe(b)}">${form(b, "deko")}
+    <h2>Wo es steht</h2>${leer(b.stand) ? "<p>Noch nichts festgehalten.</p>" : text(b.stand)}
+    <h2>Ziel</h2>${leer(b.ziel) ? "<p>Noch offen.</p>" : text(b.ziel)}
+    ${am ? `<small>Stand ${am}</small>` : ""}</section>`;
+}
+
+function notizen() {
+  const n = wahl()[0].notizen;
+  return n.length ? `<section class="karte notizen"><h2>Notizen</h2><ul>${n.map((x) => `<li>${fein(x.text)}<small>${lang(x.tag)}</small></li>`).join("")}</ul></section>` : "";
 }
 
 function woche(d) {
@@ -126,43 +182,58 @@ function eintrag(e) {
 
 function kalender() {
   const [j, m] = z.monat.split("-").map(Number);
-  const mitEintrag = new Set(z.daten.tagebuch.map((t) => t.tag));
+  const tage = (l) => new Set(l.map((t) => t.tag));
+  const voll = tage(z.daten.tagebuch), gut = tage(z.daten.erfolge);
+  const frist = new Set(z.daten.bereiche.flatMap((b) => b.offen.map((a) => a.bis)));
   const start = new Date(j, m - 1, 1);
   start.setDate(1 - ((start.getDay() + 6) % 7));
   let reihen = "";
   for (const d = new Date(start); d <= new Date(j, m, 0);) {
-    let tage = "", kw = woche(d);
+    let felder = "", kw = woche(d);
     for (let i = 0; i < 7; i++, d.setDate(d.getDate() + 1)) {
       const s = iso(d);
-      tage += d.getMonth() !== m - 1 ? "<td></td>" : `<td><button data-tag="${s}" class="${s === heute ? "heute" : ""} ${mitEintrag.has(s) ? "voll" : ""}" aria-pressed="${s === z.tag}" aria-label="${lang(s)}${mitEintrag.has(s) ? ", mit Einträgen" : ""}">${d.getDate()}</button></td>`;
+      const art = frist.has(s) ? ["frist", ", Frist"] : gut.has(s) ? ["gut", ", Erfolg"] : voll.has(s) ? ["voll", ", Tagebuch"] : ["", ""];
+      felder += d.getMonth() !== m - 1 ? "<td></td>" : `<td><button data-tag="${s}" class="${art[0]} ${s === heute ? "heute" : ""}" aria-pressed="${s === z.tag}" aria-label="${lang(s)}${art[1]}">${d.getDate()}</button></td>`;
     }
-    reihen += `<tr>${tage}<th scope="row">KW ${kw}</th></tr>`;
+    reihen += `<tr><th scope="row" aria-label="Kalenderwoche ${kw}">${kw}</th>${felder}</tr>`;
   }
-  const eintraege = z.daten.tagebuch.filter((t) => t.tag === z.tag).reverse(); // Neuestes oben
-  return `<aside class="rechts">
-    <div class="monat"><button data-monat="-1" aria-label="Voriger Monat">←</button><span class="pille">${new Date(j, m - 1, 1).toLocaleDateString("de-DE", { month: "long", year: "numeric" })}</span><button data-monat="1" aria-label="Nächster Monat">→</button></div>
-    <table><thead><tr>${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((t) => `<th scope="col">${t}</th>`).join("")}<td></td></tr></thead><tbody>${reihen}</tbody></table>
-    <a class="schwarz" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer">Gedanken einsprechen</a>
-    <h2>${z.tag === heute ? "Heute" : lang(z.tag)}</h2>
-    ${eintraege.length ? `<ol class="verlauf">${eintraege.map(eintrag).join("")}</ol>` : '<p class="leer">Kein Eintrag im Tagebuch.</p>'}
-  </aside>`;
+  return `<section class="karte kalender">
+    <header><h2>${new Date(j, m - 1, 1).toLocaleDateString("de-DE", { month: "long", year: "numeric" })}</h2><span><button data-monat="-1" aria-label="Voriger Monat">‹</button><button data-monat="1" aria-label="Nächster Monat">›</button></span></header>
+    <table><thead><tr><th scope="col">KW</th>${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((t) => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${reihen}</tbody></table>
+    <p class="legende"><span><i class="gut"></i>Erfolg</span><span><i class="voll"></i>Tagebuch</span><span><i class="frist"></i>Frist</span></p></section>`;
+}
+
+function tagebuch() {
+  const gut = z.daten.erfolge.filter((t) => t.tag === z.tag);
+  const l = z.daten.tagebuch.filter((t) => t.tag === z.tag).reverse(); // Neuestes oben
+  const bis = z.daten.bereiche.flatMap((b) => b.offen).filter((a) => a.bis === z.tag);
+  return `<section class="karte tagebuch"><h2>${z.tag === heute ? "Heute" : lang(z.tag)}</h2>
+    ${bis.map((a) => `<p class="marke2 frist">Frist: ${fein(a.text)}</p>`).join("")}${gut.map((e) => `<p class="marke2 gut">Erfolg: ${fein(e.text)}</p>`).join("")}
+    ${l.length ? `<ol class="verlauf">${l.map(eintrag).join("")}</ol>` : "<p>Kein Eintrag im Tagebuch.</p>"}</section>`;
 }
 
 function kopf() {
   const { bereiche, name } = z.daten;
-  const n = bereiche.reduce((s, b) => s + b.offen.length, 0);
-  const mit = bereiche.filter((b) => b.offen.length).length;
-  const frist = bereiche.flatMap((b) => b.offen).filter((a) => a.bis).sort((a, b) => a.bis.localeCompare(b.bis))[0];
-  return `<h1>${gruss()}${name ? `, ${esc(name)}` : ""}</h1>
-    <p class="satz">${n ? `${n} ${n === 1 ? "Aufgabe ist" : "Aufgaben sind"} offen, verteilt auf ${mit} ${mit === 1 ? "Bereich" : "Bereiche"}.` : "Alles erledigt."} ${frist ? `Die nächste Frist ist am ${lang(frist.bis)}: ${fein(frist.text)}.` : n ? "Noch hat keine davon eine Frist." : ""}</p>`;
+  const b = z.bereich && wahl()[0];
+  const n = wahl().reduce((s, x) => s + x.offen.length, 0), p = wahl().reduce((s, x) => s + x.projekte.length, 0);
+  const wort = (k, eins, viele) => `${k} ${k === 1 ? eins : viele}`;
+  return `<header class="kopf"><div><h1>${b ? esc(b.name) : `${gruss()}${name ? `, ${esc(name)}` : ""}`}</h1>
+    <p>${b ? "" : `${wort(p, "Projekt", "Projekte")} in ${wort(bereiche.filter((x) => x.projekte.length).length, "Bereich", "Bereichen")}, `}${wort(n, "Aufgabe", "Aufgaben")} offen</p></div>
+    <label class="suche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input type="search" aria-label="Suche" placeholder="Alles durchsuchen" value="${esc(z.suche)}"></label>
+    <a class="schwarz" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer">Einsprechen</a></header>`;
+}
+
+function inhalt() {
+  const q = z.suche.trim().toLowerCase();
+  if (q) return treffer(q);
+  return z.bereich
+    ? `<div class="reihe eins">${detail()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${notizen()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`
+    : `<div class="reihe eins">${ueberblick()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${erfolge()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`;
 }
 
 function zeichne() {
-  app.innerHTML = `<div class="rahmen ${z.bereich ? "einzeln" : ""}">${leiste()}<main>
-    <label class="suche"><span>Suche</span><input type="search" placeholder="Aufgaben, Notizen und Tagebuch durchsuchen" value="${esc(z.suche)}"></label>
-    ${kopf()}
-    <div class="karten">${z.daten.bereiche.map(karte).join("")}</div>
-    <div class="unterteil">${liste()}${detail()}</div></main>${kalender()}</div>`;
+  if (z.bereich && !wahl().length) z.bereich = null; // Bereich gibt es nicht mehr
+  app.innerHTML = `<div class="rahmen">${leiste()}<main>${kopf()}<div id="inhalt">${inhalt()}</div></main></div>`;
 }
 
 function verbinden(fehler = "") {
@@ -195,30 +266,36 @@ async function lade() {
 }
 
 app.addEventListener("click", (e) => {
-  const k = e.target.closest("button");
+  const k = e.target.closest("button, [role=button]");
   if (!k) return;
-  const d = k.dataset;
-  if (d.bereich !== undefined) { z.bereich = d.bereich || null; z.detail = null; z.suche = ""; }
-  else if (d.detail) z.detail = d.detail;
-  else if (d.tag) { z.tag = d.tag; z.monat = d.tag.slice(0, 7); }
+  const d = k.dataset, seite = d.bereich !== undefined;
+  if (seite) { z.bereich = d.bereich || null; z.suche = ""; }
+  else if (d.tag) { z.tag = d.tag; z.monat = d.tag.slice(0, 7); z.suche = ""; }
   else if (d.monat) { const [j, m] = z.monat.split("-").map(Number); z.monat = iso(new Date(j, m - 1 + Number(d.monat), 1)).slice(0, 7); }
   else if (d.tun === "verbindung") {
     if (z.quelle !== "GitHub") return verbinden();
+    if (!confirm("Verbindung trennen? Danach brauchst du den Schlüssel wieder.")) return;
     localStorage.removeItem(SPEICHER); z.daten = null; return lade();
   } else if (d.tun === "zurueck") return lade();
   else return;
-  const merk = Object.entries(d)[0];
+  const [art, wert] = Object.entries(d)[0];
   zeichne();
-  if (k.closest("nav")) scrollTo(0, 0);
-  const wieder = [...app.querySelectorAll(`[data-${merk[0]}]`)].filter((x) => x.dataset[merk[0]] === merk[1] && x.className.split(" ")[0] === k.className.split(" ")[0]);
-  (wieder.find((x) => x.closest("nav") === k.closest("nav")) ?? wieder[0])?.focus({ preventScroll: true });
+  if (seite) scrollTo(0, 0);
+  [...app.querySelectorAll(`[data-${art}]`)].find((x) => x.dataset[art] === wert)?.focus({ preventScroll: true });
+});
+
+// Die Kreise sind keine echten Knöpfe, deshalb Tastatur von Hand
+app.addEventListener("keydown", (e) => {
+  if (e.target.matches("g[role=button]") && ["Enter", " "].includes(e.key)) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
 });
 
 app.addEventListener("input", (e) => {
   if (e.target.type !== "search") return;
   z.suche = e.target.value;
-  app.querySelector(".aufgaben").outerHTML = liste();
+  document.getElementById("inhalt").innerHTML = inhalt();
 });
+
+schmal.addEventListener("change", () => { if (z.daten && app.querySelector(".rahmen")) zeichne(); });
 
 app.addEventListener("submit", async (e) => {
   e.preventDefault();
