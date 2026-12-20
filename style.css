@@ -1,0 +1,123 @@
+:root{--papier:#FAF4E4;--tinte:#141414;--sand:#EDE6D6;--leise:#6B675C;--blau:#B5C9EA;--rosa:#F4B5DB;--gelb:#F5D565;--gruen:#A3B46B;--stein:#DDD3BD;--r:16px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--papier);color:var(--tinte);font:500 15px/1.45 "Avenir Next","Avenir","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
+ul,ol{list-style:none;padding:0}
+h1,h2{font-weight:600;letter-spacing:-.025em;line-height:1.12}
+h1{font-size:clamp(30px,3.4vw,42px)}
+h2{font-size:21px}
+code{font:500 .88em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+:focus-visible{outline:2.5px solid var(--tinte);outline-offset:2px}
+.f1{--f:var(--blau)}.f2{--f:var(--rosa)}.f3{--f:var(--gelb)}.f4{--f:var(--gruen)}.f5{--f:var(--stein)}
+.form{width:18px;height:18px;flex:none;fill:currentColor}
+.fuge{fill:none;stroke:var(--fuge,var(--tinte));stroke-width:4}
+.pille{background:var(--rosa);border-radius:99px;padding:4px 14px;font-size:13px;font-weight:600;white-space:nowrap}
+.schwarz{display:block;width:100%;background:var(--tinte);color:var(--papier);border-radius:99px;padding:12px 20px;text-align:center;text-decoration:none;font-weight:600}
+.schwarz:hover{background:#333}
+.leer,.lade{color:var(--leise)}
+.lade{padding:48px;text-align:center}
+
+.rahmen{display:grid;grid-template-columns:218px minmax(0,1fr) 300px;gap:34px;max-width:1500px;margin:auto;padding:20px;align-items:start}
+.leiste{position:sticky;top:20px;height:calc(100vh - 40px);min-height:480px;display:flex;flex-direction:column;gap:2px;background:var(--tinte);color:var(--papier);border-radius:20px;padding:26px 14px 18px}
+.marke{font-size:27px;font-weight:600;letter-spacing:-.04em;padding:0 12px 26px}
+.gruppe{font-size:13px;color:#A8A395;padding:20px 12px 8px}
+.leiste>button{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px}
+.leiste>button .form{fill:var(--f,var(--papier))}
+.leiste>button:hover{background:#262626}
+.leiste>button[aria-current]{background:var(--f,var(--papier));color:var(--tinte)}
+.leiste>button[aria-current] .form{fill:var(--tinte);--fuge:var(--f)}
+.leiste :focus-visible{outline-color:var(--papier)}
+.unten{margin-top:auto;padding:0 12px;font-size:13px}
+.unten i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gruen);margin-right:8px}
+.unten button{color:#A8A395;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+
+.suche{display:flex;align-items:center;gap:12px;border:1.5px solid var(--rosa);border-radius:99px;padding:4px 20px 4px 4px;margin-bottom:34px}
+.suche span{background:var(--rosa);border-radius:99px;padding:8px 16px;font-size:13px;font-weight:600}
+.suche input{flex:1;min-width:0;border:0;background:none;outline:0;padding:6px 0;-webkit-appearance:none}
+.suche:focus-within{border-color:var(--tinte)}
+.suche input::placeholder{color:var(--leise);opacity:1}
+.satz{color:var(--leise);max-width:80ch;margin:10px 0 26px}
+
+.karten{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.karte{position:relative;overflow:hidden;background:var(--f);border-radius:var(--r);padding:18px 20px;grid-column:span 2;min-height:164px;display:flex;flex-direction:column;align-items:flex-start}
+.karte:nth-child(1){grid-column:span 4}.karte:nth-child(-n+2){min-height:196px}
+.karte>*{position:relative}
+.karte strong{font-size:21px;font-weight:600;letter-spacing:-.025em}
+.zahl{font-size:14px;margin-top:2px}
+.naechste{margin-top:auto;padding-top:18px;font-weight:600;line-height:1.35;max-width:34ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.punkte{display:flex;gap:5px;margin-top:12px}
+.punkte i{width:18px;height:5px;border-radius:9px;background:var(--tinte)}
+.punkte .zu{opacity:.25}
+.karte .deko{position:absolute;right:-26px;top:-26px;width:128px;fill:var(--tinte);opacity:.13;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.karte:nth-child(1) .deko{width:212px;right:-30px;top:-34px}
+.karte .fuge{stroke:var(--f);stroke-width:3}
+.karte:hover .deko{transform:rotate(14deg)}
+.karte[aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--tinte)}
+
+.unterteil{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:34px;align-items:start}
+.aufgaben h2{margin-bottom:14px}
+.aufgaben li+li{margin-top:8px}
+.aufgaben li button{display:flex;gap:14px;align-items:center;width:100%;background:var(--sand);border-radius:var(--r);padding:12px 16px 12px 12px}
+.aufgaben li button:hover,.aufgaben li .aktiv{background:var(--f,var(--stein))}
+.knopf{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--f,var(--stein));--fuge:var(--f)}
+.aktiv .knopf,button:hover>.knopf{background:var(--papier);--fuge:var(--papier)}
+.aufgaben b{display:block;font-weight:600;line-height:1.35}
+.aufgaben small{font-size:13px;opacity:.72}
+.detail{background:var(--f);border-radius:var(--r);padding:20px;margin-top:38px;position:sticky;top:20px}
+.detail header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.detail .pille{background:var(--papier)}
+.detail h3{font-size:13px;font-weight:600;opacity:.72;margin:18px 0 5px}
+.detail li+li,.detail p+p{margin-top:7px}
+
+.monat{display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px}
+.monat button{font-size:20px;width:40px;height:40px;text-align:center;border-radius:50%}
+.monat button:hover{background:var(--sand)}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;margin-bottom:18px}
+th,td{padding:1px 0;text-align:center;font-weight:500}
+thead th,tbody th{font-size:12px;color:var(--leise)}
+tbody th{white-space:nowrap;text-align:right}
+td button{width:34px;height:34px;border-radius:50%;text-align:center;position:relative}
+td button:hover{background:var(--sand)}
+td .voll::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+td .heute{background:var(--rosa);font-weight:700}
+td [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--tinte)}
+.rechts h2{margin:28px 0 14px}
+.verlauf li{position:relative;padding:0 0 16px 20px;font-size:14px;border-left:1.5px solid var(--stein);overflow-wrap:anywhere}
+.verlauf li::before{content:"";position:absolute;left:-5.5px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--tinte)}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:" mehr";color:var(--leise);text-decoration:underline;text-underline-offset:3px;margin-left:4px}
+[open] summary::after{content:" weniger"}
+[open] summary{margin-bottom:4px}
+.verlauf li:last-child{border-color:transparent}
+
+.verbinden{max-width:460px;margin:6vh auto;padding:24px;display:grid;gap:16px}
+.verbinden ol{list-style:decimal;padding-left:20px}
+.verbinden label{display:grid;gap:6px;font-weight:600}
+.verbinden input{border:1.5px solid var(--tinte);border-radius:12px;background:#fff;padding:11px 14px}
+.verbinden a{color:inherit}
+.leise{text-align:center;text-decoration:underline;text-underline-offset:3px}
+.fehler{background:var(--rosa);border-radius:12px;padding:12px 14px}
+.klein{font-size:13px;color:var(--leise)}
+
+@media(max-width:1180px){
+  .rahmen{grid-template-columns:200px minmax(0,1fr);gap:28px}
+  .rechts{grid-column:2;max-width:460px}
+}
+@media(max-width:820px){
+  .rahmen{display:block;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+  .leiste{position:fixed;z-index:2;inset:auto 12px calc(12px + env(safe-area-inset-bottom));height:auto;min-height:0;flex-direction:row;justify-content:space-between;padding:8px;border-radius:99px}
+  .marke,.gruppe,.unten,.leiste>button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .marke,.gruppe,.unten{display:none}
+  .leiste>button{width:44px;height:44px;padding:0;justify-content:center;border-radius:50%}
+  .karte,.karte:nth-child(1){grid-column:span 6;min-height:140px}
+  .unterteil{grid-template-columns:1fr}
+  .einzeln :is(h1,.satz,.karten,.rechts){display:none}
+  .einzeln .unterteil{margin-top:0}
+  .einzeln .detail{order:-1;margin:0 0 20px}
+  .detail{margin-top:12px;position:static}
+  .rechts{margin-top:36px;max-width:none}
+  input{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

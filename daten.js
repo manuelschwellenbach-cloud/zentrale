@@ -1,0 +1,66 @@
+// Holt die Textdateien und macht daraus Bereiche, Aufgaben und Tagebuch. Liest nur, ändert nichts.
+const API = "https://api.github.com";
+const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen)\.md|diary\/\d{4}-\d{2}\.md|brain\/me\.md)$/;
+
+export async function vonGitHub({ repo, key }, hole = fetch) {
+  const frage = async (pfad, accept) => {
+    const r = await hole(`${API}/repos/${repo}/${pfad}`, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${key}`, Accept: accept, "X-GitHub-Api-Version": "2022-11-28" },
+    });
+    if (r.status === 401) throw new Error("GitHub nimmt den Schlüssel nicht an. Er ist falsch oder abgelaufen.");
+    if (r.status === 404) throw new Error("Ordner nicht gefunden. Prüfe den Namen und ob der Schlüssel für diesen Ordner gilt.");
+    if (!r.ok) throw new Error(`GitHub antwortet gerade nicht richtig (${r.status}). Versuch es gleich noch einmal.`);
+    return r;
+  };
+  const baum = await (await frage("git/trees/main?recursive=1", "application/vnd.github+json")).json();
+  const treffer = baum.tree.filter((e) => e.type === "blob" && GEBRAUCHT.test(e.path));
+  const paare = await Promise.all(
+    treffer.map(async (e) => [e.path, await (await frage(`git/blobs/${e.sha}`, "application/vnd.github.raw+json")).text()])
+  );
+  return Object.fromEntries(paare);
+}
+
+export async function vomMac() {
+  const r = await fetch("lokal/stand.json", { cache: "no-store" });
+  if (!r.ok) throw new Error("Der Ordner auf dem Mac ist nicht erreichbar.");
+  return r.json();
+}
+
+const abschnitt = (text, name) => {
+  const teil = text.split(/^## /m).find((t) => t.startsWith(name + "\n"));
+  return teil ? teil.slice(name.length + 1).trim() : "";
+};
+
+function aufgabe(zeile) {
+  const m = zeile.match(/^- \[( |x)\] (.*)$/i);
+  if (!m) return null;
+  const notiert = m[2].match(/notiert (\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
+  const bis = m[2].match(/\(bis (\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
+  const text = m[2].replace(/\s*\((?:bis \d{4}-\d{2}-\d{2})?(?:, )?(?:notiert \d{4}-\d{2}-\d{2})?\)\s*$/, "");
+  return { text, notiert, bis, fertig: m[1] !== " " };
+}
+
+const eintraege = (text) =>
+  [...text.matchAll(/^- (\d{4}-\d{2}-\d{2}) · (.*)$/gm)].map((m) => ({ tag: m[1], text: m[2] }));
+
+export function ordnen(dateien) {
+  const ordner = [...new Set(Object.keys(dateien).filter((p) => p.startsWith("bereiche/")).map((p) => p.split("/")[1]))].sort();
+  const bereiche = ordner.map((id) => {
+    const lies = (n) => dateien[`bereiche/${id}/${n}.md`] ?? "";
+    const kontext = lies("CONTEXT");
+    const alle = lies("aufgaben").split("\n").map(aufgabe).filter(Boolean);
+    return {
+      id,
+      name: kontext.match(/^# (.+)$/m)?.[1] ?? id,
+      stand: abschnitt(kontext, "Stand"),
+      ziel: abschnitt(kontext, "Ziel"),
+      offen: alle.filter((a) => !a.fertig),
+      fertig: alle.filter((a) => a.fertig),
+      notizen: eintraege(lies("notizen")),
+    };
+  });
+  const tagebuch = Object.keys(dateien).filter((p) => p.startsWith("diary/")).sort().flatMap((p) => eintraege(dateien[p]));
+  const name = (dateien["brain/me.md"] ?? "").match(/^- (\p{L}+)/mu)?.[1] ?? "";
+  return { bereiche, tagebuch, name };
+}
