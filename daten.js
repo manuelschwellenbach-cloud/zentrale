@@ -1,6 +1,6 @@
 // Holt die Textdateien und macht daraus Bereiche, Aufgaben und Tagebuch. Liest nur, ändert nichts.
 const API = "https://api.github.com";
-const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen)\.md|diary\/(\d{4}-\d{2}|erfolge)\.md|brain\/me\.md)$/;
+const GEBRAUCHT = /^(bereiche\/[^/]+\/(CONTEXT|aufgaben|notizen|content)\.md|diary\/(\d{4}-\d{2}|erfolge)\.md|brain\/me\.md)$/;
 
 export async function vonGitHub({ repo, key }, hole = fetch) {
   const frage = async (pfad, accept) => {
@@ -59,6 +59,20 @@ const projekte = (stand, offen) =>
     };
   });
 
+// Geplante Posts: ## JJJJ-MM-TT · Titel, darunter - Feld: Wert
+const posts = (text) =>
+  text.split(/^## /m).slice(1).map((teil) => {
+    const [kopf, ...zeilen] = teil.split("\n");
+    const [, tag, titel] = kopf.match(/^(\d{4}-\d{2}-\d{2}) · (.+)$/) ?? [];
+    const f = Object.fromEntries(zeilen.map((l) => l.match(/^- (\p{L}+): (.*)$/u)).filter(Boolean).map((m) => [m[1], m[2]]));
+    return {
+      tag, text: titel, format: f.Format ?? "", strang: f.Strang ?? "", status: f.Status ?? "Idee", bereit: f.Bereit === "ja",
+      material: f.Material ?? "", bruecke: f.Brücke ?? "", vorbild: f.Vorbild ?? "",
+      reel: f.Referenz?.match(/^https:\/\/www\.instagram\.com\/(?:reel|p)\/([\w-]+)\/?$/)?.[1] ?? "",
+      skript: f.Skript?.startsWith("https://docs.google.com/") ? f.Skript : "",
+    };
+  }).filter((p) => p.tag && !/^(Gepostet|Verworfen)/.test(p.status)).sort((a, b) => a.tag.localeCompare(b.tag));
+
 export function ordnen(dateien) {
   const ordner = [...new Set(Object.keys(dateien).filter((p) => p.startsWith("bereiche/")).map((p) => p.split("/")[1]))].sort();
   const bereiche = ordner.map((id) => {
@@ -76,6 +90,7 @@ export function ordnen(dateien) {
       offen,
       fertig: alle.filter((a) => a.fertig),
       notizen: eintraege(lies("notizen")),
+      posts: posts(lies("content")),
     };
   });
   const tagebuch = Object.keys(dateien).filter((p) => /^diary\/\d/.test(p)).sort().flatMap((p) => eintraege(dateien[p]));

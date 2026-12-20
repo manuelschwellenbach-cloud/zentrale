@@ -95,8 +95,29 @@ td .frist,.legende .frist,.frist{background:var(--koralle);color:var(--tinte)}
 td button:is(.gut,.frist):hover{filter:brightness(1.080)}
 td .heute{font-weight:700;box-shadow:0 0 0 2px var(--tinte),0 0 0 3.500px #8C8F93}
 td [aria-pressed=true]{box-shadow:0 0 0 2px var(--tinte),0 0 0 4px #fff}
-.kalender>.legende{display:flex;gap:18px;margin-top:16px;font-size:13px;color:#fff}
+.kalender>.legende{display:flex;flex-wrap:wrap;gap:4px 13px;margin-top:16px;font-size:13px;color:#fff}
 .legende i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+
+td .plan,.legende .plan,.plan{background:#E9DFCF;color:var(--tinte)}
+td button.plan:hover{background:#fff}
+
+.spalte{display:grid;gap:24px;align-content:start;min-width:0}
+.streifen{display:flex;gap:10px;overflow-x:auto;margin:0 -28px;padding:7px 28px 16px;scrollbar-width:thin;scroll-padding:28px}
+.streifen li{flex:none}
+.streifen button{display:flex;flex-direction:column;justify-content:space-between;gap:10px;width:150px;height:232px;border-radius:20px;padding:14px;background:var(--f);color:var(--t)}
+.streifen .f4{background:var(--sand)}
+.content{align-self:start}
+.streifen b{flex:none;font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.streifen small{color:inherit}
+.streifen [aria-pressed=true]{box-shadow:0 0 0 3px var(--karte),0 0 0 5.500px var(--tinte)}
+.post{display:grid;grid-template-columns:minmax(0,1fr) 328px;gap:28px;margin-top:14px;align-items:start}
+.post h3{font-size:23px;font-weight:600;line-height:1.2;letter-spacing:-.02em}
+.post iframe{width:100%;height:560px;border:0;border-radius:20px;background:var(--flaeche)}
+.marken{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 18px}
+.marken span{background:var(--flaeche);border-radius:99px;padding:5px 13px;font-size:13px;font-weight:600}
+dt{font-size:13px;color:var(--leise)}
+dd{margin:1px 0 13px}
+.post .schwarz{display:inline-block;margin-top:6px}
 
 .projekte li+li,.aufgaben li+li{margin-top:8px}
 .projekte button,.aufgaben button{display:flex;align-items:center;gap:14px;width:100%;background:var(--flaeche);border-radius:16px;padding:12px 18px 12px 14px}
@@ -142,6 +163,7 @@ summary::after{content:" mehr";color:var(--leise);text-decoration:underline;text
 .fehler{background:var(--koralle);border-radius:14px;padding:12px 16px}
 .klein{font-size:13px;color:var(--leise)}
 
+@media(max-width:1300px){.post{grid-template-columns:minmax(0,1fr)}.post iframe{max-width:400px}}
 @media(max-width:1180px){
   .rahmen{gap:24px;padding:28px 28px 32px 18px}
   .eins{grid-template-columns:minmax(0,1fr) 320px}
@@ -164,7 +186,11 @@ summary::after{content:" mehr";color:var(--leise);text-decoration:underline;text
   .suche{flex:1 1 0;width:auto;min-width:0;padding:0 16px}
   .suche input{font-size:16px}.verbinden input{font-size:16px}
   #inhalt{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-  .reihe,.zwei>div{display:contents}
+  .reihe,.zwei>div,.spalte{display:contents}
+  .content{order:-4}
+  .post{grid-template-columns:minmax(0,1fr)}
+  .post .schwarz{display:block}
+  .streifen{margin:0 -20px;padding-inline:20px}
   .held{order:-3}.projekte{order:-2}.aufgaben{order:-1}
   .karte{padding:22px 20px;border-radius:26px}
   .held h2 br{display:none}

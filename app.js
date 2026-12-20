@@ -5,7 +5,7 @@ const amMac = ["localhost", "127.0.0.1"].includes(location.hostname);
 const SPEICHER = "zentrale-verbindung";
 const heute = iso(new Date());
 const schmal = matchMedia("(max-width: 820px)");
-const z = { daten: null, bereich: null, tag: heute, monat: heute.slice(0, 7), suche: "", quelle: "" };
+const z = { daten: null, bereich: null, tag: heute, monat: heute.slice(0, 7), post: null, suche: "", quelle: "" };
 
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const datum = (s) => { const [j, m, t] = s.split("-").map(Number); return new Date(j, m - 1, t); };
@@ -95,14 +95,32 @@ function ueberblick() {
     <p>${frist ? `Nächste Frist am ${lang(frist.bis)}: ${fein(frist.text)}` : alle.length ? "Noch hat keine Aufgabe eine Frist." : "Alles erledigt."}</p></div>${blasen()}</section>`;
 }
 
+const naechsterPost = (b) => { const x = b.posts.find((p) => p.tag >= heute); return `Nächster Post am ${lang(x.tag)}: ${fein(x.text)}`; };
 const wahl = () => z.daten.bereiche.filter((b) => !z.bereich || b.id === z.bereich);
+
+const allePosts = () => z.daten.bereiche.flatMap((b) => b.posts);
+
+function content() {
+  const l = wahl()[0].posts;
+  const p = l.find((x) => x.text === z.post) ?? l.find((x) => x.tag >= heute) ?? l[0];
+  const art = [...new Set(l.map((x) => x.strang.split(" / ")[0]))];
+  const feld = (name, t) => (t ? `<dt>${name}</dt><dd>${fein(t)}</dd>` : "");
+  return `<section class="karte content"><header><h2>Geplante Posts</h2><small>${l.length} ${l.length === 1 ? "Idee" : "Ideen"}</small></header>
+    <ul class="streifen">${l.map((x) => `<li><button data-post="${esc(x.text)}" aria-pressed="${x === p}" class="f${(art.indexOf(x.strang.split(" / ")[0]) % 5) + 1}">
+      <small>${lang(x.tag, { weekday: "short", day: "numeric", month: "numeric" })}</small><b>${fein(x.text)}</b><small>${x.bereit ? "Bereit" : esc(x.format.split(" / ").at(-1))}</small></button></li>`).join("")}</ul>
+    <div class="post"><div><h3>${fein(p.text)}</h3>
+      <p class="marken"><span>${lang(p.tag, { weekday: "long", day: "numeric", month: "long" })}</span><span>${esc(p.format)}</span><span>${p.bereit ? "Bereit" : esc(p.status.replace(/ \(.*/, ""))}</span></p>
+      <dl>${feld("So drehst du es", p.material)}${feld("Thema", p.strang)}${feld("Überleitung zum nächsten Post", p.bruecke)}${feld("Vorbild", p.vorbild)}</dl>
+      ${p.skript ? `<a class="schwarz" href="${esc(p.skript)}" target="_blank" rel="noopener noreferrer">Skript öffnen</a>` : ""}</div>
+      ${p.reel ? `<iframe title="Vorbild bei Instagram" src="https://www.instagram.com/reel/${p.reel}/embed/" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allowfullscreen></iframe>` : ""}</div></section>`;
+}
 
 function projekte() {
   const alle = wahl().flatMap((b) => b.projekte.map((p) => ({ b, ...p })));
   if (!alle.length) return "";
   return `<section class="karte projekte"><h2>${z.bereich ? "Projekte" : "Meine Projekte"}</h2><ul>${alle.map((p) => `<li><button data-bereich="${esc(p.b.id)}">
     <span class="knopf ${farbe(p.b)}">${form(p.b)}</span>
-    <span class="was"><b>${fein(p.name)}</b><small>${p.naechstes ? fein(p.naechstes) : esc(p.b.name)}</small></span>
+    <span class="was"><b>${fein(p.name)}</b><small>${p.name === "Contentplan" && p.b.posts.some((x) => x.tag >= heute) ? naechsterPost(p.b) : p.naechstes ? fein(p.naechstes) : esc(p.b.name)}</small></span>
     <span class="phase"><small>${p.wartet ? "Wartet auf Antwort" : PHASEN[p.phase] ?? "Phase offen"}</small><span class="balken ${p.wartet ? "wartet" : ""}" aria-hidden="true">${PHASEN.map((_, i) => `<i class="${i <= p.phase ? "an" : ""}"></i>`).join("")}</span></span>
   </button></li>`).join("")}</ul></section>`;
 }
@@ -137,6 +155,7 @@ function treffer(q) {
   const l = [
     ...bereiche.flatMap((b) => [...b.offen, ...b.fertig].filter(passt).map((a) => ({ b, text: a.text, art: a.fertig ? "Erledigt" : "Aufgabe" }))),
     ...bereiche.flatMap((b) => b.notizen.filter(passt).map((n) => ({ b, text: n.text, art: "Notiz" }))),
+    ...bereiche.flatMap((b) => b.posts.filter(passt).map((p) => ({ b, text: p.text, art: "Post" }))),
     ...erfolge.filter(passt).map((t) => ({ ...t, art: "Erfolg" })),
     ...tagebuch.filter(passt).map((t) => ({ ...t, art: "Tagebuch" })),
   ];
@@ -183,7 +202,7 @@ function eintrag(e) {
 function kalender() {
   const [j, m] = z.monat.split("-").map(Number);
   const tage = (l) => new Set(l.map((t) => t.tag));
-  const voll = tage(z.daten.tagebuch), gut = tage(z.daten.erfolge);
+  const voll = tage(z.daten.tagebuch), gut = tage(z.daten.erfolge), plan = tage(allePosts());
   const frist = new Set(z.daten.bereiche.flatMap((b) => b.offen.map((a) => a.bis)));
   const start = new Date(j, m - 1, 1);
   start.setDate(1 - ((start.getDay() + 6) % 7));
@@ -192,7 +211,7 @@ function kalender() {
     let felder = "", kw = woche(d);
     for (let i = 0; i < 7; i++, d.setDate(d.getDate() + 1)) {
       const s = iso(d);
-      const art = frist.has(s) ? ["frist", ", Frist"] : gut.has(s) ? ["gut", ", Erfolg"] : voll.has(s) ? ["voll", ", Tagebuch"] : ["", ""];
+      const art = frist.has(s) ? ["frist", ", Frist"] : gut.has(s) ? ["gut", ", Erfolg"] : plan.has(s) ? ["plan", ", geplanter Post"] : voll.has(s) ? ["voll", ", Tagebuch"] : ["", ""];
       felder += d.getMonth() !== m - 1 ? "<td></td>" : `<td><button data-tag="${s}" class="${art[0]} ${s === heute ? "heute" : ""}" aria-pressed="${s === z.tag}" aria-label="${lang(s)}${art[1]}">${d.getDate()}</button></td>`;
     }
     reihen += `<tr><th scope="row" aria-label="Kalenderwoche ${kw}">${kw}</th>${felder}</tr>`;
@@ -200,7 +219,7 @@ function kalender() {
   return `<section class="karte kalender">
     <header><h2>${new Date(j, m - 1, 1).toLocaleDateString("de-DE", { month: "long", year: "numeric" })}</h2><span><button data-monat="-1" aria-label="Voriger Monat">‹</button><button data-monat="1" aria-label="Nächster Monat">›</button></span></header>
     <table><thead><tr><th scope="col">KW</th>${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((t) => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${reihen}</tbody></table>
-    <p class="legende"><span><i class="gut"></i>Erfolg</span><span><i class="voll"></i>Tagebuch</span><span><i class="frist"></i>Frist</span></p></section>`;
+    <p class="legende"><span><i class="gut"></i>Erfolg</span><span><i class="voll"></i>Tagebuch</span><span><i class="frist"></i>Frist</span>${plan.size ? '<span><i class="plan"></i>Post</span>' : ""}</p></section>`;
 }
 
 function tagebuch() {
@@ -208,7 +227,7 @@ function tagebuch() {
   const l = z.daten.tagebuch.filter((t) => t.tag === z.tag).reverse(); // Neuestes oben
   const bis = z.daten.bereiche.flatMap((b) => b.offen).filter((a) => a.bis === z.tag);
   return `<section class="karte tagebuch"><h2>${z.tag === heute ? "Heute" : lang(z.tag)}</h2>
-    ${bis.map((a) => `<p class="marke2 frist">Frist: ${fein(a.text)}</p>`).join("")}${gut.map((e) => `<p class="marke2 gut">Erfolg: ${fein(e.text)}</p>`).join("")}
+    ${bis.map((a) => `<p class="marke2 frist">Frist: ${fein(a.text)}</p>`).join("")}${allePosts().filter((x) => x.tag === z.tag).map((x) => `<p class="marke2 plan">Post: ${fein(x.text)}</p>`).join("")}${gut.map((e) => `<p class="marke2 gut">Erfolg: ${fein(e.text)}</p>`).join("")}
     ${l.length ? `<ol class="verlauf">${l.map(eintrag).join("")}</ol>` : "<p>Kein Eintrag im Tagebuch.</p>"}</section>`;
 }
 
@@ -226,6 +245,7 @@ function kopf() {
 function inhalt() {
   const q = z.suche.trim().toLowerCase();
   if (q) return treffer(q);
+  if (z.bereich && wahl()[0].posts.length) return `<div class="reihe eins">${content()}<div class="spalte">${kalender()}${detail()}</div></div><div class="reihe zwei"><div>${fortschritt()}${notizen()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`;
   return z.bereich
     ? `<div class="reihe eins">${detail()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${notizen()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`
     : `<div class="reihe eins">${ueberblick()}${kalender()}</div><div class="reihe zwei"><div>${fortschritt()}${erfolge()}${tagebuch()}</div><div>${projekte()}${aufgaben()}</div></div>`;
@@ -233,7 +253,13 @@ function inhalt() {
 
 function zeichne() {
   if (z.bereich && !wahl().length) z.bereich = null; // Bereich gibt es nicht mehr
+  const seitlich = app.querySelector(".streifen")?.scrollLeft ?? 0;
   app.innerHTML = `<div class="rahmen">${leiste()}<main>${kopf()}<div id="inhalt">${inhalt()}</div></main></div>`;
+  // Ausgewählten Post in der Leiste sichtbar halten
+  const leisteNeu = app.querySelector(".streifen"), k = leisteNeu?.querySelector("[aria-pressed=true]");
+  if (!k) return;
+  const links = k.getBoundingClientRect().left - leisteNeu.getBoundingClientRect().left;
+  leisteNeu.scrollLeft = Math.min(Math.max(seitlich, links + k.offsetWidth + 28 - leisteNeu.clientWidth), links - 28);
 }
 
 function verbinden(fehler = "") {
@@ -270,7 +296,8 @@ app.addEventListener("click", (e) => {
   if (!k) return;
   const d = k.dataset, seite = d.bereich !== undefined;
   if (seite) { z.bereich = d.bereich || null; z.suche = ""; }
-  else if (d.tag) { z.tag = d.tag; z.monat = d.tag.slice(0, 7); z.suche = ""; }
+  else if (d.tag) { z.tag = d.tag; z.monat = d.tag.slice(0, 7); z.suche = ""; z.post = allePosts().find((p) => p.tag === d.tag)?.text ?? z.post; }
+  else if (d.post) z.post = d.post;
   else if (d.monat) { const [j, m] = z.monat.split("-").map(Number); z.monat = iso(new Date(j, m - 1 + Number(d.monat), 1)).slice(0, 7); }
   else if (d.tun === "verbindung") {
     if (z.quelle !== "GitHub") return verbinden();
