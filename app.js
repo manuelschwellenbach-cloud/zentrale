@@ -255,7 +255,7 @@ function kopf() {
   return `<header class="kopf"><div><h1>${b ? esc(b.name) : `${gruss()}${name ? `, ${esc(name)}` : ""}`}</h1>
     <p>${b ? "" : `${wort(p, "Projekt", "Projekte")} in ${wort(bereiche.filter((x) => x.projekte.length).length, "Bereich", "Bereichen")}, `}${wort(n, "Aufgabe", "Aufgaben")} offen</p></div>
     <label class="suche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input type="search" aria-label="Suche" placeholder="Alles durchsuchen" value="${esc(z.suche)}"></label>
-    <a class="schwarz" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer">Einsprechen</a></header>`;
+    <a class="schwarz" href="shortcuts://run-shortcut?name=Abladen">Einsprechen</a></header>`;
 }
 
 function inhalt() {
