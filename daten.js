@@ -21,33 +21,6 @@ export async function vonGitHub({ repo, key }, hole = fetch) {
   return Object.fromEntries(paare);
 }
 
-// Kontostände liegen in einem eigenen privaten Ordner. Sie werden nur angezeigt, nie gespeichert.
-export async function kontenVonGitHub({ repo, key }, quelle, hole = fetch) {
-  const [ordner, ...pfad] = quelle.split("/");
-  const r = await hole(`${API}/repos/${repo.split("/")[0]}/${ordner}/contents/${pfad.join("/")}`, {
-    cache: "no-store",
-    headers: { Authorization: `Bearer ${key}`, Accept: "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28" },
-  });
-  if (r.status === 403 || r.status === 404) throw new Error("recht");
-  if (!r.ok) throw new Error("netz");
-  return konten(await r.text());
-}
-
-export async function kontenVomMac() {
-  const r = await fetch("lokal/salden.csv", { cache: "no-store" });
-  if (!r.ok) throw new Error("netz");
-  return konten(await r.text());
-}
-
-export function konten(csv) {
-  const felder = (l) => [...l.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replace(/""/g, '"') ?? m[2]);
-  const [kopf, ...zeilen] = csv.trim().split(/\r?\n/).map(felder);
-  return zeilen
-    .map((l) => Object.fromEntries(kopf.map((k, i) => [k, l[i]])))
-    .map((k) => ({ name: k.konto, saldo: k.saldo ? Number(k.saldo) : NaN, stand: k.stand, art: k.bereich }))
-    .filter((k) => k.name && Number.isFinite(k.saldo));
-}
-
 export async function vomMac() {
   const r = await fetch("lokal/stand.json", { cache: "no-store" });
   if (!r.ok) throw new Error("Der Ordner auf dem Mac ist nicht erreichbar.");
@@ -123,7 +96,6 @@ export function ordnen(dateien) {
       offen,
       fertig: alle.filter((a) => a.fertig),
       notizen: eintraege(lies("notizen")),
-      quelle: lies("konten").match(/^- Quelle: ([\w-]+(?:\/[\w-]+)+\.csv)$/m)?.[1] ?? "",
       geldApp: lies("konten").match(/^- App: (https:\/\/claude\.ai\/\S+)$/m)?.[1] ?? "",
     };
   });
